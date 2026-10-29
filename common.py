@@ -4,8 +4,8 @@ import re
 from pathlib import Path
 
 # ----------------------------- CONFIG ---------------------------------
-GLENDA_DIR = Path(os.environ.get("GLENDA_DIR", "raw/GLENDA"))     # <-- EDIT
-LAPGYN4_DIR = Path(os.environ.get("LAPGYN4_DIR", "raw/LapGyn4"))  # <-- EDIT
+GLENDA_DIR = Path(os.environ.get("GLENDA_DIR", "C:/Users/ellak/Downloads/Data Science/DATA375/GLENDA"))     
+LAPGYN4_DIR = Path(os.environ.get("LAPGYN4_DIR", "C:/Users/ellak/Downloads/Data Science/DATA375/LapGyn4_v1.2"))  
 OUT_DIR = Path(os.environ.get("OUT_DIR", "data"))                 # processed output
 
 IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp"}
