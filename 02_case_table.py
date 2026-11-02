@@ -11,7 +11,7 @@ from collections import Counter
 import pandas as pd
 
 from common import (CASE_REGEX, EXCLUDE_KEYWORDS, GLENDA_DIR, OUT_DIR,
-                    case_from_path, label_from_path, list_images)
+                    VIDEO_REGEX, ids_from_path, label_from_path, list_images)
 
 
 def main():
@@ -36,22 +36,49 @@ def main():
 
     rows, bad_label, bad_case = [], [], []
     for r in kept:
-        lab, case = label_from_path(r), case_from_path(r)
+        lab = label_from_path(r)
+        case, video = ids_from_path(r)
         if lab is None:
             bad_label.append(r)
-        elif case is None:
+        elif case is None and video is None:
             bad_case.append(r)
         else:
-            rows.append({"rel_path": r, "label": lab, "case_id": case})
+            rows.append({"rel_path": r, "label": lab, "case_raw": case, "video_id": video})
     if bad_label or bad_case:
-        print(f"\nPROBLEM: {len(bad_label)} files with no label, {len(bad_case)} with no case ID")
+        print(f"\nPROBLEM: {len(bad_label)} files with no label, {len(bad_case)} with no case/video ID")
         for r in (bad_label[:8] + bad_case[:8]):
             print("   ", r)
-        print(f"\nCASE_REGEX is currently: {CASE_REGEX!r}. Fix common.py and rerun.")
+        print(f"\nCASE_REGEX:  {CASE_REGEX!r}\nVIDEO_REGEX: {VIDEO_REGEX!r}\nFix common.py and rerun.")
         sys.exit(1)
 
     df = pd.DataFrame(rows).sort_values("rel_path").reset_index(drop=True)
+
+    # Group = case when known; else the case that video belongs to (learned from
+    # filenames that carry both); else the video itself. Keeps a patient's videos together.
+    both = df.dropna(subset=["case_raw", "video_id"])
+    v2c = both.groupby("video_id").case_raw.agg(lambda x: sorted(set(x)))
+    multi = v2c[v2c.map(len) > 1]
+    if len(multi):
+        print(f"WARNING: {len(multi)} videos map to more than one case, e.g. {multi.head(3).to_dict()}")
+    v2c = v2c.map(lambda x: x[0]).to_dict()
+
+    def group(row):
+        if pd.notna(row.case_raw):
+            return "c" + row.case_raw, "case"
+        if row.video_id in v2c:
+            return "c" + v2c[row.video_id], "video->case"
+        return "v" + row.video_id, "video"
+
+    g = df.apply(group, axis=1, result_type="expand")
+    df["case_id"], df["group_source"] = g[0], g[1]
     df.to_csv(OUT_DIR / "glenda_cases.csv", index=False)
+
+    neg = df[df.label == 0]
+    print("\n--- how no-pathology frames were grouped ---")
+    print(neg.group_source.value_counts().to_string())
+    print(f"no-pathology videos: {neg.video_id.nunique()}  | lesion-frame videos: "
+          f"{df[df.label == 1].video_id.nunique()}  | videos in both: "
+          f"{len(set(neg.video_id) & set(df[df.label == 1].video_id))}")
 
     per_case = df.groupby("case_id").agg(
         frames=("label", "size"), lesion_frames=("label", "sum"))

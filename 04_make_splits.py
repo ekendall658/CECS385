@@ -25,7 +25,14 @@ def report(df, col):
     t = df.groupby(col).agg(frames=("label", "size"), lesion=("label", "sum"),
                             cases=("case_id", "nunique"))
     t["lesion_%"] = (100 * t.lesion / t.frames).round(2)
-    print(t.loc[["train", "val", "test"]])
+    t["neg_groups"] = df[df.label == 0].groupby(col).case_id.nunique()
+    print(t.loc[["train", "val", "test"]].fillna(0))
+    if col == "split_case":
+        low = t.loc[["val", "test"], "neg_groups"].fillna(0)
+        if (low < 3).any():
+            print("WARNING: val or test has fewer than 3 no-pathology videos/groups, so "
+                  "specificity there depends on a handful of videos. Prefer --cv_fold runs "
+                  "(cv_fold column) or report this as a limitation.")
 
 
 def main():

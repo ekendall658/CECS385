@@ -4,26 +4,26 @@ import re
 from pathlib import Path
 
 # ----------------------------- CONFIG ---------------------------------
-GLENDA_DIR = Path(os.environ.get("GLENDA_DIR", "C:/Users/ellak/Downloads/Data Science/DATA375/GLENDA"))     
-LAPGYN4_DIR = Path(os.environ.get("LAPGYN4_DIR", "C:/Users/ellak/Downloads/Data Science/DATA375/LapGyn4_v1.2"))  
+GLENDA_DIR = Path(os.environ.get("GLENDA_DIR", "C:/Users/ellak/Downloads/Data Science/DATA375/GLENDA"))
+LAPGYN4_DIR = Path(os.environ.get("LAPGYN4_DIR", "C:/Users/ellak/Downloads/Data Science/DATA375/LapGyn4_v1.2"))
 OUT_DIR = Path(os.environ.get("OUT_DIR", "data"))                 # processed output
 
 IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp"}
 
 # Skip any file whose path contains one of these (annotation masks etc.)
-EXCLUDE_KEYWORDS = ["mask", "annotation", "segmentation", "thumb"]
+EXCLUDE_KEYWORDS = ["mask", "annotation", "annots", "segmentation", "thumb"]
 
 # Label rules, applied to the lower-cased relative path. NEG is checked first
 # because "no_pathology" also contains "pathology".
 NEG_KEYWORDS = ["no_pathology", "no-pathology", "nopathology", "no pathology"]
-POS_KEYWORDS = ["pathology", "endometriosis"]
+POS_KEYWORDS = ["glenda_v1.5_classes", "pathology", "endometriosis"]
 
-# Case (surgery) ID, applied to the relative path with forward slashes.
-# Must contain a named group "case". THIS IS A PLACEHOLDER: run 02 and check
-# the printed case IDs against your real filenames/folders.
-# Example: file "video12_000345.jpg"  ->  case "video12".
-# If the case is a folder name instead, use e.g.  r"(?P<case>[^/]+)/[^/]+$"
-CASE_REGEX = r"(?P<case>[^/]+?)[_-]\d+\.\w+$"
+# Lesion frames:       "c_102_v_(video_3119.mp4)_f_185.png"  -> case 102, video 3119
+# No-pathology frames: "no_pathology/frames/v_2507_s_2320-3371/f_2990.jpg" -> video 2507 only
+# 02_case_table.py maps video -> case wherever a lesion filename reveals it, and
+# otherwise uses the video ID as the group. Both regexes need a named group.
+CASE_REGEX = r"(?:^|/)c_(?P<case>\d+)_v_"
+VIDEO_REGEX = r"(?:video_|/v_)(?P<video>\d+)"
 
 RESIZE = 256            # stored size (train with RandomCrop(224))
 JPEG_QUALITY = 90
@@ -49,6 +49,12 @@ def label_from_path(rel: str):
     return None
 
 
+def ids_from_path(rel: str):
+    """Return (case or None, video or None) parsed from a relative path."""
+    c = re.search(CASE_REGEX, rel)
+    v = re.search(VIDEO_REGEX, rel)
+    return (c.group("case") if c else None, v.group("video") if v else None)
+
+
 def case_from_path(rel: str):
-    m = re.search(CASE_REGEX, rel)
-    return m.group("case") if m else None
+    return ids_from_path(rel)[0]
