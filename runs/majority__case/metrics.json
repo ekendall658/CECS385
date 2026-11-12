@@ -1,0 +1,24 @@
+{
+  "test_at_0.5": {
+    "threshold": 0.5,
+    "macro_f1": 0.4929125434608184,
+    "recall_no_lesion": 1.0,
+    "recall_lesion": 0.0,
+    "precision_lesion": 0.0,
+    "accuracy": 0.9720464135021097,
+    "pr_auc": 0.027953586497890294,
+    "roc_auc": 0.5,
+    "confusion_matrix_[[tn,fp],[fn,tp]]": [
+      [
+        1843,
+        0
+      ],
+      [
+        53,
+        0
+      ]
+    ],
+    "n": 1896,
+    "n_lesion": 53
+  }
+}

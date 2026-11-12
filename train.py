@@ -226,7 +226,9 @@ def predict(model, dl, device, use_amp):
         out.append(torch.softmax(logits.float(), 1)[:, 1].cpu())
     return torch.cat(out).numpy()
 
-
+def worker_init(worker_id):
+    """Top-level (picklable) so DataLoader workers start on Windows."""
+    np.random.seed(torch.initial_seed() % 2**32)
 # ------------------------------------------------------------------ main
 def main():
     args = get_args()
@@ -274,11 +276,11 @@ def main():
 
     t_train, t_eval = make_transforms()
     g = torch.Generator().manual_seed(args.seed)
-    wi = lambda w: np.random.seed(args.seed + w)  # noqa: E731
+    
     kw = dict(num_workers=args.workers, pin_memory=device.type == "cuda",
               persistent_workers=args.workers > 0)
     dl_tr = DataLoader(FrameDS(tr, t_train), args.batch_size, shuffle=True, drop_last=True,
-                       generator=g, worker_init_fn=wi, **kw)
+                       generator=g, worker_init_fn= worker_init, **kw)
     dl_va = DataLoader(FrameDS(va, t_eval), args.batch_size * 2, **kw)
     dl_te = DataLoader(FrameDS(te, t_eval), args.batch_size * 2, **kw)
 
