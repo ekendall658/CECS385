@@ -224,7 +224,10 @@ def main():
     p.add_argument("--fresh", action="store_true", help="ignore any resume checkpoint")
     p.add_argument("--smoke", action="store_true")
     args = p.parse_args()
-    method = args.method or ("moco" if args.arch == "resnet18" else "dino")
+    default_method = "moco" if args.arch == "resnet18" else "dino"
+    method = args.method or default_method
+    # non-default method gets its own filenames so it never overwrites/resumes another run
+    suffix = "" if method == default_method else f"_{method}"
     if args.smoke:
         args.epochs, args.batch_size, args.max_images, args.workers = 1, 16, 64, 0
         args.local_crops = min(args.local_crops, 2)
@@ -267,8 +270,8 @@ def main():
 
     ckpt_dir = Path(args.ckpt_dir)
     ckpt_dir.mkdir(parents=True, exist_ok=True)
-    out_path = ckpt_dir / f"ssl_{args.arch}.pt"
-    resume_path = ckpt_dir / f"ssl_{args.arch}_resume.pt"
+    out_path = ckpt_dir / f"ssl_{args.arch}{suffix}.pt"
+    resume_path = ckpt_dir / f"ssl_{args.arch}{suffix}_resume.pt"
     start_ep = 0
     if resume_path.exists() and not args.fresh and not args.smoke:
         st = torch.load(resume_path, map_location="cpu")
