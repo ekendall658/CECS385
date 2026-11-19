@@ -223,6 +223,8 @@ def main():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--fresh", action="store_true", help="ignore any resume checkpoint")
     p.add_argument("--smoke", action="store_true")
+    p.add_argument("--allow_local", action="store_true",
+                   help="skip the check that outputs go to Google Drive on Colab")
     args = p.parse_args()
     default_method = "moco" if args.arch == "resnet18" else "dino"
     method = args.method or default_method
@@ -269,6 +271,12 @@ def main():
     warm = steps
 
     ckpt_dir = Path(args.ckpt_dir)
+    if (Path("/content/drive/MyDrive").exists() and not args.allow_local
+            and not str(ckpt_dir.resolve()).startswith("/content/drive")):
+        raise SystemExit(f"STOP: {ckpt_dir.resolve()} is NOT on Google Drive, so checkpoints would be "
+                         "lost when the session ends. Link it first: "
+                         "ln -sfn /content/drive/MyDrive/endo_results/ckpt /content/repo/ckpt "
+                         "(or pass --allow_local).")
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     out_path = ckpt_dir / f"ssl_{args.arch}{suffix}.pt"
     resume_path = ckpt_dir / f"ssl_{args.arch}{suffix}_resume.pt"
