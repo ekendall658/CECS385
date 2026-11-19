@@ -87,6 +87,8 @@ def get_args():
     p.add_argument("--majority_baseline", action="store_true")
     p.add_argument("--smoke", action="store_true", help="tiny quick run for debugging")
     p.add_argument("--force", action="store_true")
+    p.add_argument("--allow_local", action="store_true",
+                   help="skip the check that outputs go to Google Drive on Colab")
     return p.parse_args()
 
 
@@ -226,9 +228,12 @@ def predict(model, dl, device, use_amp):
         out.append(torch.softmax(logits.float(), 1)[:, 1].cpu())
     return torch.cat(out).numpy()
 
+
 def worker_init(worker_id):
     """Top-level (picklable) so DataLoader workers start on Windows."""
     np.random.seed(torch.initial_seed() % 2**32)
+
+
 # ------------------------------------------------------------------ main
 def main():
     args = get_args()
@@ -243,6 +248,12 @@ def main():
     if args.smoke:
         run_name = "smoke_" + run_name
     run_dir = Path(args.runs_dir) / run_name
+    if (Path("/content/drive/MyDrive").exists() and not args.allow_local
+            and not str(Path(args.runs_dir).resolve()).startswith("/content/drive")):
+        raise SystemExit(f"STOP: {Path(args.runs_dir).resolve()} is NOT on Google Drive, so results "
+                         "would be lost when the session ends. Link it first: "
+                         "ln -sfn /content/drive/MyDrive/endo_results/runs /content/repo/runs "
+                         "(or pass --allow_local).")
     if (run_dir / "metrics.json").exists() and not args.force:
         print(f"[skip] {run_name} already finished (use --force to rerun)")
         return
@@ -276,11 +287,10 @@ def main():
 
     t_train, t_eval = make_transforms()
     g = torch.Generator().manual_seed(args.seed)
-    
     kw = dict(num_workers=args.workers, pin_memory=device.type == "cuda",
               persistent_workers=args.workers > 0)
     dl_tr = DataLoader(FrameDS(tr, t_train), args.batch_size, shuffle=True, drop_last=True,
-                       generator=g, worker_init_fn= worker_init, **kw)
+                       generator=g, worker_init_fn=worker_init, **kw)
     dl_va = DataLoader(FrameDS(va, t_eval), args.batch_size * 2, **kw)
     dl_te = DataLoader(FrameDS(te, t_eval), args.batch_size * 2, **kw)
 
