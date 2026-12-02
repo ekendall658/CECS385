@@ -212,7 +212,14 @@ def fig_interaction(df, boot, baseline, out_path):
         ax.set_xlim(-0.4, 1.4); ax.set_ylabel(label, fontsize=13)
         ax.set_title(label, fontsize=15, fontweight="bold")
         ax.spines[["top", "right"]].set_visible(False)
-        ax.legend(frameon=False, fontsize=11)
+        lo_, hi_ = ax.get_ylim()
+        if m == "pr_auc":
+            # right pane: add headroom and put the legend along the top, clear of the data
+            ax.set_ylim(lo_, hi_ + 0.28 * (hi_ - lo_))
+            ax.legend(frameon=False, fontsize=11, loc="upper center", ncol=3,
+                      bbox_to_anchor=(0.5, 1.0), columnspacing=1.2, handletextpad=0.5)
+        else:
+            ax.legend(frameon=False, fontsize=11)
     fig.suptitle("Architecture x pretraining (mean, 95% CI over test cases and seeds; dots = seeds)", fontsize=12)
     fig.tight_layout(); fig.savefig(out_path, dpi=200, facecolor="white"); plt.close(fig)
 
