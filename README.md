@@ -1,10 +1,10 @@
-Architecture or Pretraining? Endometriosis Identification in Gynecologic Laparoscopy
+# Architecture or Pretraining? Endometriosis Identification in Gynecologic Laparoscopy
 
 Code for the individual research project (CECS 385 / DATA 375) "Architecture or Pretraining? A Controlled Factorial Study of Architecture Selection versus Self-Supervised Pretraining for Endometriosis Identification in Gynecologic Laparoscopy."
 
 Author: Ella Kendall
 
-Research question
+## Research question
 
 Does self-supervised pretraining on unlabeled laparoscopic frames improve endometriosis lesion identification more than choosing a convolutional network over a vision transformer?
 
@@ -18,7 +18,7 @@ Each cell is fine-tuned with 5 seeds under one identical recipe and evaluated on
 
 Scope note: a label-fraction sweep and a random-vs-case-wise split comparison were planned but dropped for time. train.py still supports --label_frac and --split random, but they were not run and are not reported.
 
-Data (not included)
+## Data (not included)
 
 The datasets are not in this repository. Their licenses do not allow redistribution, so obtain them yourself and point the code at them.
 
@@ -27,7 +27,7 @@ LapGyn4 v1.2: unlabeled gynecologic laparoscopy images. Used only for self-super
 
 Please cite and follow the terms of both datasets (see References in the report).
 
-Repository layout
+## Repository layout
 File	Purpose
 common.py	Shared config: dataset paths, path-parsing regexes, image size, seeds, split settings
 02_case_table.py	Lists GLENDA images, assigns labels, and builds case/video group IDs
@@ -60,14 +60,14 @@ python 04_make_splits.py    # frozen splits -> data/splits.csv, data/ssl_pool.cs
 
 04_make_splits.py refuses to overwrite an existing split unless you pass --force. Splits are grouped by surgery/video (117 groups) with StratifiedGroupKFold (7 folds, seed 42), so no surgery appears in more than one of train, val and test. The test set has 1,896 frames, of which 53 are lesion frames from 17 groups, plus 3 lesion-free videos.
 
-2. Self-supervised pretraining (GPU, one run per architecture)
+## 2. Self-supervised pretraining (GPU, one run per architecture)
 bash
 python pretrain_ssl.py --arch resnet18  --method dino --epochs 30 --max_images 25000
 python pretrain_ssl.py --arch deit_tiny --method dino --epochs 30 --max_images 25000
 
 Both start from ImageNet weights and continue pretraining on the 25,000-frame pool. Checkpoints are written to ckpt/ (a non-default method gets its own suffix, e.g. ssl_resnet18_dino.pt). Progress is saved every epoch and resumed automatically after a disconnect unless --fresh is given.
 
-3. Fine-tuning (GPU, 5 seeds × 4 cells)
+## 3. Fine-tuning (GPU, 5 seeds × 4 cells)
 bash
 for seed in 0 1 2 3 4; do
   python train.py --arch resnet18  --init imagenet                   --seed $seed
@@ -79,7 +79,7 @@ python train.py --majority_baseline
 
 Use the actual checkpoint filenames that pretrain_ssl.py wrote to ckpt/. Fixed recipe for all runs: class-weighted cross-entropy, AdamW (lr 1e-4, weight decay 0.05), 15 epochs, batch size 64, best epoch chosen by validation PR-AUC, threshold 0.5 for macro-F1. Each run writes metrics.json and test_preds.csv to runs/<arch>__<init>__<split>__fracNN__seedN/.
 
-4. Analysis (CPU)
+## 4. Analysis (CPU)
 bash
 python analyze.py --runs_dir runs --out results
 
@@ -89,7 +89,7 @@ Running on Colab
 
 endo_colab_runner.ipynb mounts Google Drive, clones this repo, unpacks the processed data, symlinks runs/ and ckpt/ to Drive (so results survive disconnects), and runs steps 2–4. Edit REPO_URL, DATA_ZIP and DRIVE_OUT in the first cells. Skip the label-fraction and random-split cells. Reference timings on a T4: about 22 minutes per fine-tuning run and about 10 minutes per DINO epoch.
 
-Main results
+## Main results
 
 Test performance at threshold 0.5, mean over 5 seeds (the baseline predicts "no lesion" for every frame):
 
@@ -102,15 +102,9 @@ DeiT-Tiny + SSL	0.287	0.955	0.282
 
 No contrast survived Holm correction (all adjusted p ≥ 0.28). Pretraining changed macro-F1 by −0.055 (95% CI −0.145 to +0.039) and architecture by +0.004 (−0.054 to +0.068). I found no evidence that continued pretraining matters more than architecture choice.
 
-Limitations
+## Limitations
 Only 3 lesion-free videos in the test set, so no-lesion recall rests on very few surgeries.
 One pretraining run per architecture, so pretraining variance is not measured.
 Large seed-to-seed variation, and results are not bit-for-bit reproducible across sessions or hardware (non-deterministic GPU kernels).
 One dataset family, with no external validation. This is a research prototype and is not a clinical tool.
-AI use
 
-AI assistance was used for code, debugging and drafting; see the AI Use Statement in the report.
-
-License and citation
-
-Code: add your preferred license here (for example MIT). Datasets remain under their own licenses. Cite the report as: E. Kendall, "Architecture or Pretraining? A Controlled Factorial Study of Architecture Selection versus Self-Supervised Pretraining for Endometriosis Identification in Gynecologic Laparoscopy," CECS 385 / DATA 375 project report, 2026.
